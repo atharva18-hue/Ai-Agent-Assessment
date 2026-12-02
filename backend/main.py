@@ -21,6 +21,11 @@ app.add_middleware(
 # In-memory session store  {session_id: BackendAgent}
 sessions: Dict[str, BackendAgent] = {}
 
+# The store is never evicted, so a long-running server would grow without
+# bound — one entry per started session. Cap it and drop the oldest
+# (least-recently-started) session first; dicts preserve insertion order.
+MAX_SESSIONS = 100
+
 
 # ------------------------------------------------------------------
 # Request / Response models
@@ -83,6 +88,8 @@ def start_session(body: StartRequest):
     """
     agent = BackendAgent()
     result = agent.receive(body.task, sender="frontend")
+    while len(sessions) >= MAX_SESSIONS:
+        sessions.pop(next(iter(sessions)))
     sessions[agent.session_id] = agent
     return AgentResponse(**result)
 
